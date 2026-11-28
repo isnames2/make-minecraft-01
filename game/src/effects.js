@@ -78,15 +78,20 @@ export function createDust(scene) {
 }
 
 /**
- * One glowing octahedron and a faint halo for each sky crystal still in the ground. It bobs and
- * turns so a player far off can see there is something out there worth bridging to.
+ * A crystal's marker: a tall shaft of light rising off the spot, a ring on the ground, a floating
+ * octahedron and a halo. The beam is the part that carries across the isle, so a player can see the
+ * thing to dig for (or bridge to) from anywhere on the main island.
  */
 export function createBeacons(scene) {
   const group = new THREE.Group();
   scene.add(group);
   const items = [];
-  const gemGeometry = new THREE.OctahedronGeometry(0.36, 0);
-  const haloGeometry = new THREE.SphereGeometry(0.95, 12, 8);
+  const BEAM_HEIGHT = 15;
+  const gemGeometry = new THREE.OctahedronGeometry(0.5, 0);
+  const haloGeometry = new THREE.SphereGeometry(1.2, 12, 8);
+  const beamGeometry = new THREE.CylinderGeometry(0.17, 0.52, BEAM_HEIGHT, 8, 1, true);
+  const coreGeometry = new THREE.CylinderGeometry(0.06, 0.15, BEAM_HEIGHT, 6, 1, true);
+  const ringGeometry = new THREE.RingGeometry(0.85, 1.55, 28);
 
   function reset(crystals, world) {
     for (const item of items) {
@@ -95,14 +100,33 @@ export function createBeacons(scene) {
     }
     items.length = 0;
     for (const crystal of crystals) {
-      const y = Math.max(crystal.y + 0.6, world.surfaceAt(crystal.x, crystal.z) + 1.5);
+      const surface = world.surfaceAt(crystal.x, crystal.z);
+      const y = Math.max(crystal.y + 0.6, surface + 1.5);
       const root = new THREE.Group();
       root.position.set(crystal.x + 0.5, y, crystal.z + 0.5);
-      const gem = new THREE.Mesh(gemGeometry, new THREE.MeshBasicMaterial({ color: 0xbdf9ff }));
-      const halo = new THREE.Mesh(haloGeometry, new THREE.MeshBasicMaterial({ color: 0x8fe6ff, transparent: true, opacity: 0.16, depthWrite: false }));
-      root.add(gem, halo);
+      const gem = new THREE.Mesh(gemGeometry, new THREE.MeshBasicMaterial({ color: 0xd8fdff }));
+      const halo = new THREE.Mesh(haloGeometry, new THREE.MeshBasicMaterial({ color: 0x8fe6ff, transparent: true, opacity: 0.22, depthWrite: false }));
+      const beam = new THREE.Mesh(beamGeometry, new THREE.MeshBasicMaterial({
+        color: 0x2fc2e8, transparent: true, opacity: 0.26, depthWrite: false, side: THREE.DoubleSide,
+      }));
+      const core = new THREE.Mesh(coreGeometry, new THREE.MeshBasicMaterial({
+        color: 0xddfcff, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide,
+      }));
+      beam.position.y = BEAM_HEIGHT / 2 - 0.5;
+      core.position.y = BEAM_HEIGHT / 2 - 0.5;
+      // A flat ring on the ground: the shaft marks the direction, the ring marks the dig spot.
+      const mark = new THREE.Mesh(ringGeometry, new THREE.MeshBasicMaterial({
+        color: 0x9fefff, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide,
+      }));
+      mark.rotation.x = -Math.PI / 2;
+      mark.position.y = -1.42;
+      // A second crystal floating at the top of the shaft: the diamond reads before the beam does.
+      const crown = new THREE.Mesh(gemGeometry, new THREE.MeshBasicMaterial({ color: 0xc8fbff }));
+      crown.scale.setScalar(1.25);
+      crown.position.y = BEAM_HEIGHT - 1.1;
+      root.add(gem, halo, beam, core, mark, crown);
       group.add(root);
-      items.push({ root, gem, halo, crystal, phase: items.length * 1.7 });
+      items.push({ root, gem, halo, beam, core, mark, crown, crystal, phase: items.length * 1.7 });
     }
   }
 
@@ -112,11 +136,18 @@ export function createBeacons(scene) {
         item.root.visible = false;
         continue;
       }
-      item.root.rotation.y = time * 0.9 + item.phase;
-      item.root.position.y += Math.sin(time * 1.6 + item.phase) * 0.0018;
-      const pulse = 1 + Math.sin(time * 2.2 + item.phase) * 0.08;
-      item.halo.scale.setScalar(pulse);
+      // The shaft and ground ring stay put; only the gem turns and the halo breathes.
+      item.gem.rotation.y = time * 0.9 + item.phase;
       item.gem.rotation.x = time * 0.4;
+      item.crown.rotation.y = -time * 0.6 + item.phase;
+      item.crown.rotation.x = time * 0.25;
+      item.root.position.y += Math.sin(time * 1.6 + item.phase) * 0.0018;
+      const pulse = 1 + Math.sin(time * 2.2 + item.phase) * 0.1;
+      item.halo.scale.setScalar(pulse);
+      const shimmer = 0.5 + 0.5 * Math.sin(time * 1.9 + item.phase);
+      item.beam.material.opacity = 0.2 + shimmer * 0.12;
+      item.core.material.opacity = 0.46 + shimmer * 0.16;
+      item.mark.material.opacity = 0.4 + shimmer * 0.24;
     }
   }
 

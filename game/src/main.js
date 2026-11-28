@@ -205,6 +205,8 @@ function frame(now) {
 
   placeCamera(dt);
   scene.dust.update(dt);
+  // The crystal shafts belong to a run; the title card stays a clean view of the isle.
+  scene.beacons.group.visible = run.mode !== 'title';
   scene.beacons.update(run.time + performance.now() * 0.001);
   hud.sync(game);
   scene.render();
@@ -220,6 +222,7 @@ if (shot) {
     scene.camera.position.set(body.x, body.y + BODY.eye, body.z);
     scene.camera.rotation.set(body.pitch, body.yaw, 0);
   }
+  scene.beacons.group.visible = game.run.mode !== 'title';
   scene.beacons.update(1.6);
   scene.dust.update(0.016);
   hud.sync(game);

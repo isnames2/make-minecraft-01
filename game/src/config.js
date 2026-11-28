@@ -17,8 +17,12 @@ export const MOVE = { walk: 5.4, sprint: 8.2, jump: 8.4, gravity: 26, maxFall: 3
 export const REACH = 6;
 export const FOV = 70;
 
-/** The crumble: a fresh band of rim falls every `every` seconds, and the front moves in by `step`. */
-export const CRUMBLE = { every: 5, step: 0.38, dust: 26 };
+/**
+ * The crumble: a fresh band of rim falls every `every` seconds, and the front moves in by `step`.
+ * Tuned so the rim takes about a minute to reach the island's edge and roughly eight minutes to
+ * wear down to the last few percent, leaving time to bridge out and dig up all six crystals.
+ */
+export const CRUMBLE = { every: 6, step: 0.24, dust: 26 };
 
 /** Sky crystals to find, and the blocks the walker can carry. */
 export const CRYSTALS = 6;

@@ -139,9 +139,10 @@ export function createWorld(seed) {
       }
     });
 
-    // The four crystals buried in the isle itself, two deep and two shallow.
+    // The four crystals buried in the isle itself: two just under the turf where a beacon's ground
+    // ring sits, and two a short shaft down under open ground, so a first run can find one quickly.
     const buried = [
-      [-7, 4, 11], [8, -5, 13], [2, 9, 6], [-11, -9, 5],
+      [5, 3, 1], [-6, 2, 2], [2, 9, 5], [-10, -7, 6],
     ];
     buried.forEach(([ox, oz, drop]) => {
       const x = ISLE.cx + ox;
@@ -176,7 +177,7 @@ export function createWorld(seed) {
       for (let dz = -reach; dz <= reach; dz += 1) {
         for (let dx = -reach; dx <= reach; dx += 1) {
           const dist = Math.hypot(dx, dz);
-          if (dist > reach) continue;
+          if (dist > reach || keep[column(cx + dx, cz + dz)]) continue;
           const height = Math.round((1 - dist / (reach + 0.5)) * 4.5 * scale);
           if (height <= 0) continue;
           for (let dy = 1; dy <= height; dy += 1) {

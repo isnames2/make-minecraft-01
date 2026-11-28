@@ -37,7 +37,7 @@ export function createHud() {
     slot.innerHTML = `
       <div class="key">${index + 1}</div>
       <div class="swatch" style="background:${block.top}"></div>
-      <div class="name">${block.name}</div>
+      <div class="name">${block.name.toUpperCase()}</div>
       <div class="count">0</div>`;
     hotbar.appendChild(slot);
     return { root: slot, count: slot.querySelector('.count'), name: block.name };

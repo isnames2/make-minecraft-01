@@ -7,7 +7,9 @@
 A first-person voxel sandbox on a floating sky-island that **crumbles inward from its rim**. You
 mine the ground, build bridges out over the drop, and plant **heartseeds** that grow fresh turf and
 stone back onto the isle. Six sky crystals are buried in it — two on far outer shards you can only
-reach by bridging — and the rim keeps eating inward while you look.
+reach by bridging — and the rim keeps eating inward while you look. Every crystal throws up a tall
+shaft of light with a floating diamond at its top and a ring on the ground, so a shaft on the
+horizon is a place to dig or a gap to bridge.
 
 - **Mine and build**: left click breaks a block, right click places the one in hand, `1`–`6` picks it.
 - **The twist**: the isle loses a band of its edge every few seconds. The integrity bar is the clock.
