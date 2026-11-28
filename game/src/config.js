@@ -1,43 +1,60 @@
-// Every tuning number of Pocket Quarry in one place: the world's size, the blocks, the player's
-// body and speed, and how far it reaches. Tiles are the unit of length; seconds the unit of time.
+// Every number Driftstone Isle is tuned by: the sky's size, the island's shape, the nine block
+// kinds with their colours, the walker's body, and how fast the isle eats itself. One tile is one
+// metre and one second is one second; the world is a grid of cubic tiles.
 
 /** The fixed simulation step, in seconds. */
 export const STEP = 1 / 60;
-/** The drawing surface, in pixels; the canvas is scaled to the window. */
-export const VIEW = { width: 1280, height: 720 };
-/** One tile on screen, in pixels. */
-export const TILE = 32;
-/** The world, in tiles. */
-export const WORLD = { width: 72, height: 44, surface: 14 };
-/** How many gems a world hides, and how many lava pools lie at its bottom. */
-export const GEMS = 6;
-export const LAVA_POOLS = 4;
-/** Every this many seconds each loose block with air under it falls one tile: the twist. */
-export const FALL_EVERY = 0.12;
+
+/** The voxel grid, in tiles. The isle sits in the middle; the outer shards float inside the rim. */
+export const WORLD = { w: 80, h: 44, d: 80 };
+
+/** The main isle: centre column and the radius its rim starts at, and the height of its middle. */
+export const ISLE = { cx: 40, cz: 40, radius: 19.5, top: 24 };
+
+/** The walker. `eye` is how far the camera sits above the feet. */
+export const BODY = { half: 0.3, height: 1.75, eye: 1.62 };
+export const MOVE = { walk: 5.4, sprint: 8.2, jump: 8.4, gravity: 26, maxFall: 34, stepUp: 1.02 };
+export const REACH = 6;
+export const FOV = 70;
+
+/** The crumble: a fresh band of rim falls every `every` seconds, and the front moves in by `step`. */
+export const CRUMBLE = { every: 5, step: 0.38, dust: 26 };
+
+/** Sky crystals to find, and the blocks the walker can carry. */
+export const CRYSTALS = 6;
 
 export const AIR = 0;
-export const GRASS = 1;
-export const DIRT = 2;
-export const STONE = 3;
-export const SAND = 4;
-export const GEM = 5;
-export const LAVA = 6;
-export const BEDROCK = 7;
+export const TURF = 1;
+export const LOAM = 2;
+export const SLATE = 3;
+export const DEEP = 4;
+export const SAND = 5;
+export const WOOD = 6;
+export const LEAF = 7;
+export const CRYSTAL = 8;
+export const HEART = 9;
 
-/** Each block kind: its name, its flat colour, whether it is solid, and whether it falls when nothing holds it. */
+/**
+ * Every block kind: the name the HUD shows, whether it stops the walker, the colour its top, side
+ * and underside faces mix from, and whether it glows (and so is drawn without shading).
+ */
 export const BLOCKS = [
-  { name: 'Air', color: null, solid: false, loose: false },
-  { name: 'Grass', color: '#4f9a3a', solid: true, loose: false },
-  { name: 'Dirt', color: '#8a5a36', solid: true, loose: false },
-  { name: 'Stone', color: '#7b7f87', solid: true, loose: false },
-  { name: 'Sand', color: '#d8c27a', solid: true, loose: true },
-  { name: 'Gem', color: '#43d1e0', solid: true, loose: false },
-  { name: 'Lava', color: '#e2541c', solid: false, loose: false },
-  { name: 'Bedrock', color: '#2c2d33', solid: true, loose: false },
+  { name: 'Air', solid: false, top: '#000000', side: '#000000', bottom: '#000000', glow: false },
+  { name: 'Turf', solid: true, top: '#7dc45c', side: '#8a6a44', bottom: '#6b4f31', glow: false },
+  { name: 'Loam', solid: true, top: '#94714b', side: '#8a6a44', bottom: '#6b4f31', glow: false },
+  { name: 'Slate', solid: true, top: '#818c9c', side: '#78828f', bottom: '#5d6673', glow: false },
+  { name: 'Deep', solid: true, top: '#596173', side: '#515969', bottom: '#3d4350', glow: false },
+  { name: 'Sand', solid: true, top: '#ddc786', side: '#d5bd7a', bottom: '#b39d60', glow: false },
+  { name: 'Wood', solid: true, top: '#a5825a', side: '#7d5c3a', bottom: '#6a4c2e', glow: false },
+  { name: 'Leaf', solid: true, top: '#66b06a', side: '#57975c', bottom: '#427a49', glow: false },
+  { name: 'Crystal', solid: true, top: '#a9f7ff', side: '#8eeefc', bottom: '#6fd8ef', glow: true },
+  { name: 'Heartseed', solid: true, top: '#ffa8d4', side: '#ff86c2', bottom: '#e06aa8', glow: true },
 ];
 
-/** The blocks the player can place, in hotbar order (keys 1 to 3); grass digs out as dirt. */
-export const HOTBAR = [DIRT, SAND, STONE];
+/** The hotbar, in key order (1 to 6): what the walker can place. */
+export const HOTBAR = [LOAM, SLATE, SAND, WOOD, TURF, HEART];
 
-export const PLAYER = { width: 0.75, height: 1.7, speed: 6, jump: 11.5, gravity: 32, reach: 4.5 };
-export const BEST_KEY = 'pocket-quarry-best';
+/** How many of each the walker starts with, so a fresh start can build at once. */
+export const START_BAG = { [LOAM]: 24, [SLATE]: 20, [SAND]: 10, [WOOD]: 6, [TURF]: 8, [HEART]: 1 };
+
+export const BEST_KEY = 'driftstone-best';

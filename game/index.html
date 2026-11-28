@@ -3,14 +3,254 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pocket Quarry</title>
+<title>Driftstone Isle</title>
 <style>
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #11141b; }
-  #game { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; touch-action: none; }
+  :root {
+    --ink: #0e1a24;
+    --cream: #f4efe1;
+    --sky: #8fe6ff;
+    --rose: #ff8fc6;
+    --panel: rgba(10, 22, 32, 0.62);
+    --edge: rgba(226, 244, 255, 0.16);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #93bdd4; }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, "Trebuchet MS", sans-serif;
+    color: var(--cream);
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+  }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  .layer { position: fixed; inset: 0; pointer-events: none; }
+
+  /* ---------- HUD ---------- */
+  #hud { opacity: 0; transition: opacity 220ms ease; }
+  #hud.on { opacity: 1; }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--edge);
+    border-radius: 10px;
+    backdrop-filter: blur(6px);
+  }
+  #topleft { position: absolute; left: 22px; top: 20px; padding: 12px 16px 13px; width: 260px; }
+  .label {
+    font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase;
+    color: rgba(226, 244, 255, 0.62); margin-bottom: 5px;
+  }
+  #crystalRow { display: flex; align-items: center; gap: 8px; }
+  #crystalPips { display: flex; gap: 5px; }
+  .pip {
+    width: 13px; height: 13px; transform: rotate(45deg);
+    border: 1.5px solid rgba(143, 230, 255, 0.55);
+    border-radius: 2px; background: rgba(143, 230, 255, 0.08);
+  }
+  .pip.full { background: var(--sky); border-color: #d8fbff; box-shadow: 0 0 9px rgba(143, 230, 255, 0.85); }
+  #crystalCount { font-size: 19px; font-weight: 700; letter-spacing: 0.04em; margin-left: 2px; }
+  #crystalCount small { font-size: 12px; opacity: 0.55; font-weight: 500; }
+  #integrityWrap { margin-top: 11px; }
+  #integrityBar { height: 7px; border-radius: 4px; background: rgba(255,255,255,0.12); overflow: hidden; }
+  #integrityFill {
+    height: 100%; width: 100%; border-radius: 4px;
+    background: linear-gradient(90deg, #ffd27a, #8fe6ff);
+    transition: width 380ms ease;
+  }
+  #integrityRow { display: flex; justify-content: space-between; margin-top: 5px; font-size: 11px; letter-spacing: 0.08em; }
+  #integrityText { font-weight: 700; font-size: 12px; }
+  #integrityHint { color: rgba(226,244,255,0.5); text-transform: uppercase; font-size: 9px; letter-spacing: 0.18em; }
+
+  #topright { position: absolute; right: 22px; top: 20px; padding: 11px 15px; text-align: right; }
+  #clock { font-size: 22px; font-weight: 700; letter-spacing: 0.06em; font-variant-numeric: tabular-nums; }
+  #nextCrumb { font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: rgba(226,244,255,0.55); margin-top: 3px; }
+
+  #hotbar { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); display: flex; gap: 8px; }
+  .slot {
+    width: 78px; padding: 8px 6px 7px; border-radius: 9px; text-align: center;
+    background: var(--panel); border: 1px solid var(--edge);
+    position: relative; transition: transform 120ms ease, border-color 120ms ease;
+  }
+  .slot.active { border-color: var(--cream); transform: translateY(-5px); box-shadow: 0 6px 20px rgba(0,0,0,0.35); }
+  .slot .key { position: absolute; left: 6px; top: 4px; font-size: 9px; opacity: 0.5; }
+  .swatch { width: 30px; height: 30px; margin: 2px auto 4px; border-radius: 4px; box-shadow: inset 0 -5px 0 rgba(0,0,0,0.22), inset 0 4px 0 rgba(255,255,255,0.22); }
+  .slot .name { font-size: 10px; letter-spacing: 0.09em; text-transform: uppercase; opacity: 0.85; }
+  .slot .count { font-size: 11px; font-weight: 700; opacity: 0.6; }
+  .slot.empty .swatch { filter: grayscale(0.7) brightness(0.6); }
+
+  #crosshair { position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; opacity: 0; transition: opacity 160ms; }
+  #crosshair.on { opacity: 0.85; }
+  #crosshair::before, #crosshair::after {
+    content: ""; position: absolute; background: rgba(255,255,255,0.85); box-shadow: 0 0 3px rgba(0,0,0,0.6);
+  }
+  #crosshair::before { left: 8px; top: 1px; width: 2px; height: 16px; }
+  #crosshair::after { top: 8px; left: 1px; height: 2px; width: 16px; }
+
+  #toast {
+    position: absolute; left: 50%; top: 88px; transform: translateX(-50%);
+    padding: 8px 18px; border-radius: 999px; font-size: 13px; letter-spacing: 0.08em;
+    background: rgba(9, 20, 29, 0.72); border: 1px solid var(--edge);
+    opacity: 0; transition: opacity 240ms ease, transform 240ms ease;
+  }
+  #toast.on { opacity: 1; transform: translateX(-50%) translateY(4px); }
+
+  #hint { position: absolute; left: 50%; bottom: 108px; transform: translateX(-50%); font-size: 11px; letter-spacing: 0.14em; color: rgba(255,255,255,0.55); text-transform: uppercase; }
+
+  /* ---------- overlays ---------- */
+  .screen {
+    position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    opacity: 0; pointer-events: none; transition: opacity 260ms ease;
+  }
+  .screen.on { opacity: 1; pointer-events: auto; }
+  #title {
+    background: linear-gradient(180deg,
+      rgba(6, 16, 25, 0.82) 0%,
+      rgba(6, 16, 25, 0.5) 34%,
+      rgba(6, 16, 25, 0.3) 52%,
+      rgba(6, 16, 25, 0.62) 78%,
+      rgba(6, 16, 25, 0.88) 100%);
+    text-shadow: 0 2px 18px rgba(2, 10, 16, 0.75);
+  }
+  .card { width: min(760px, 88vw); text-align: center; }
+  #title .card {
+    padding: 26px 24px 20px;
+    border-radius: 26px;
+    background: radial-gradient(ellipse at 50% 48%, rgba(5, 14, 21, 0.7), rgba(5, 14, 21, 0.18) 68%, rgba(5, 14, 21, 0) 82%);
+  }
+  .eyebrow { font-size: 11px; letter-spacing: 0.34em; text-transform: uppercase; color: rgba(226,244,255,0.62); }
+  h1 {
+    margin: 12px 0 6px; font-size: clamp(44px, 7.4vw, 86px); letter-spacing: 0.12em;
+    font-weight: 800; line-height: 0.95; text-shadow: 0 10px 40px rgba(0,0,0,0.45);
+  }
+  h1 span { color: var(--sky); }
+  .tagline { font-size: 16px; letter-spacing: 0.06em; color: rgba(244,239,225,0.82); margin: 10px 0 22px; }
+  .blurb { font-size: 14px; line-height: 1.6; color: rgba(244,239,225,0.72); max-width: 560px; margin: 0 auto 22px; }
+  .blurb b { color: var(--cream); font-weight: 600; }
+  .controls {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 14px;
+    max-width: 620px; margin: 0 auto 26px; font-size: 12px; color: rgba(244,239,225,0.66);
+    text-align: left;
+  }
+  .controls div { display: flex; gap: 8px; align-items: baseline; }
+  kbd {
+    flex: 0 0 auto; font-family: inherit; font-size: 10px; font-weight: 700; letter-spacing: 0.05em;
+    padding: 3px 6px; border-radius: 4px; background: rgba(255,255,255,0.1);
+    border: 1px solid rgba(255,255,255,0.18); color: var(--cream);
+  }
+  .start {
+    display: inline-block; padding: 13px 30px; border-radius: 999px; font-size: 13px; font-weight: 700;
+    letter-spacing: 0.22em; text-transform: uppercase; color: #082029;
+    background: linear-gradient(180deg, #b8f3ff, #7fd6ee); box-shadow: 0 12px 34px rgba(80, 200, 230, 0.32);
+    animation: breathe 3.2s ease-in-out infinite;
+  }
+  @keyframes breathe { 0%,100% { transform: scale(1); } 50% { transform: scale(1.018); } }
+  .foot { margin-top: 16px; font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase; color: rgba(226,244,255,0.4); }
+
+  #win, #lose, #paused { background: rgba(5, 12, 18, 0.74); backdrop-filter: blur(3px); }
+  #win h2, #lose h2, #paused h2 { font-size: clamp(34px, 5vw, 56px); letter-spacing: 0.12em; margin: 0 0 8px; font-weight: 800; }
+  #win h2 { color: var(--sky); }
+  #lose h2 { color: #ff9d7a; }
+  .stats { display: flex; gap: 26px; justify-content: center; margin: 20px 0 24px; }
+  .stat { min-width: 92px; }
+  .stat .value { font-size: 28px; font-weight: 700; letter-spacing: 0.04em; }
+  .stat .key2 { font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; color: rgba(226,244,255,0.5); margin-top: 2px; }
+  .sub { font-size: 13px; color: rgba(244,239,225,0.7); letter-spacing: 0.05em; }
+
+  .vignette { position: fixed; inset: 0; pointer-events: none; box-shadow: inset 0 0 180px rgba(6, 20, 32, 0.55); }
+  .damage { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(circle, rgba(255,80,60,0) 40%, rgba(255,80,60,0.4) 100%); opacity: 0; transition: opacity 120ms; }
+  .damage.on { opacity: 1; }
 </style>
 </head>
 <body>
-<canvas id="game" aria-label="Pocket Quarry: dig through the block ground, place blocks and bring up six gems"></canvas>
+<canvas id="game" aria-label="Driftstone Isle: a floating voxel island that crumbles at its rim; mine, build and plant heartseeds to reach six sky crystals"></canvas>
+
+<div class="layer" id="hud">
+  <div class="panel" id="topleft">
+    <div class="label">Sky crystals</div>
+    <div id="crystalRow">
+      <div id="crystalPips"></div>
+      <div id="crystalCount">0<small> / 6</small></div>
+    </div>
+    <div id="integrityWrap">
+      <div class="label" style="margin-bottom:6px">Isle integrity</div>
+      <div id="integrityBar"><div id="integrityFill"></div></div>
+      <div id="integrityRow"><span id="integrityText">100%</span><span id="integrityHint">the rim is eating in</span></div>
+    </div>
+  </div>
+  <div class="panel" id="topright">
+    <div id="clock">0:00</div>
+    <div id="nextCrumb">next crumble 5s</div>
+  </div>
+  <div id="hotbar"></div>
+  <div id="crosshair"></div>
+  <div id="toast"></div>
+  <div id="hint">left click mine &nbsp;·&nbsp; right click build &nbsp;·&nbsp; Q plant heartseed</div>
+</div>
+
+<div class="screen on" id="title">
+  <div class="card">
+    <div class="eyebrow">a floating voxel sandbox</div>
+    <h1>DRIFT<span>STONE</span> ISLE</h1>
+    <div class="tagline">The isle crumbles from the rim. Grow it back and reach the sky crystals.</div>
+    <p class="blurb">
+      You wake on a lens of stone adrift in the sky. Its edge is already falling away, band by band.
+      Mine the ground for <b>sky crystals</b>, bridge outward to the far shards, and plant
+      <b>heartseeds</b> that grow fresh blocks where the isle has worn thin. The core will not wait.
+    </p>
+    <div class="controls">
+      <div><kbd>W A S D</kbd> walk</div>
+      <div><kbd>Space</kbd> jump</div>
+      <div><kbd>Shift</kbd> run</div>
+      <div><kbd>Mouse</kbd> look</div>
+      <div><kbd>Left</kbd> mine</div>
+      <div><kbd>Right</kbd> build</div>
+      <div><kbd>1 – 6</kbd> pick block</div>
+      <div><kbd>Q</kbd> plant heartseed</div>
+      <div><kbd>Esc</kbd> pause</div>
+    </div>
+    <div class="start">Click to drift in</div>
+    <div class="foot" id="bestLine">six crystals · one crumbling isle</div>
+  </div>
+</div>
+
+<div class="screen" id="paused">
+  <div class="card">
+    <h2>PAUSED</h2>
+    <div class="sub">Click to take the isle back.</div>
+  </div>
+</div>
+
+<div class="screen" id="win">
+  <div class="card">
+    <div class="eyebrow">all six found</div>
+    <h2>ISLE SECURED</h2>
+    <div class="sub" id="winSub">You pulled every sky crystal out of the drifting stone.</div>
+    <div class="stats">
+      <div class="stat"><div class="value" id="winTime">0:00</div><div class="key2">time</div></div>
+      <div class="stat"><div class="value" id="winIntegrity">0%</div><div class="key2">isle left</div></div>
+      <div class="stat"><div class="value" id="winBlocks">0</div><div class="key2">blocks mined</div></div>
+    </div>
+    <div class="start">Click to drift again</div>
+  </div>
+</div>
+
+<div class="screen" id="lose">
+  <div class="card">
+    <h2 id="loseTitle">LOST TO THE VOID</h2>
+    <div class="sub" id="loseSub">The isle let go of you.</div>
+    <div class="stats">
+      <div class="stat"><div class="value" id="loseCrystals">0 / 6</div><div class="key2">crystals</div></div>
+      <div class="stat"><div class="value" id="loseIntegrity">0%</div><div class="key2">isle left</div></div>
+      <div class="stat"><div class="value" id="loseTime">0:00</div><div class="key2">time</div></div>
+    </div>
+    <div class="start">Click to start over</div>
+  </div>
+</div>
+
+<div class="vignette"></div>
+<div class="damage" id="damage"></div>
+
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.min.js" } }
+</script>
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>

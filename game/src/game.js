@@ -1,9 +1,12 @@
-// The rules of a run: the world and the digger, the blocks carried, the gems dug, the clock, and
-// how a run ends (every gem dug, or the digger in lava). One step advances the twist's falling
-// blocks, the body, and the dig or place the mouse asked for.
-import { AIR, BLOCKS, DIRT, GEM, GEMS, HOTBAR, SAND, STONE, TILE, VIEW } from './config.js';
-import { createWorld } from './world.js';
+// The rules of a run: what the walker can mine and build, how a heartseed grows a mound of fresh
+// stone back, when the rim gives way, and how a run ends. It owns the world, the walker and the bag,
+// rebuilds the mesh after every change, and reports events to whoever wants to make noise or UI.
+import {
+  AIR, BLOCKS, CRUMBLE, CRYSTALS, CRYSTAL, HEART, HOTBAR, LOAM, SLATE, START_BAG, TURF, WORLD,
+} from './config.js';
+import { buildMesh } from './mesher.js';
 import { createPlayer } from './player.js';
+import { createWorld } from './world.js';
 
 export const MODE_TITLE = 'title';
 export const MODE_PLAY = 'play';
@@ -11,73 +14,245 @@ export const MODE_PAUSED = 'paused';
 export const MODE_WON = 'won';
 export const MODE_LOST = 'lost';
 
-export function createGame(random) {
-  const world = createWorld(random);
+const VOID_Y = -18;
+const LOOK_SPEED = 0.0022;
+
+export function createGame(seed, handlers = {}) {
+  const world = createWorld(seed);
   const player = createPlayer(world);
-  const run = { mode: MODE_TITLE, time: 0, gems: 0, slot: 0, carried: { [DIRT]: 8, [SAND]: 4, [STONE]: 0 }, dug: 0, placed: 0, message: '' };
-  const camera = { x: 0, y: 0 };
+  const run = {
+    mode: MODE_TITLE,
+    seed,
+    time: 0,
+    crystals: 0,
+    slot: 0,
+    bag: { ...START_BAG },
+    mined: 0,
+    placed: 0,
+    crumbleClock: 0,
+    shake: 0,
+    reason: '',
+    detail: '',
+    growths: [],
+  };
 
-  function reset() {
+  const say = (text) => handlers.onMessage?.(text);
+  const changed = () => handlers.onTerrain?.(buildMesh(world));
+
+  function reset(nextSeed = run.seed) {
+    run.seed = nextSeed;
+    world.state.seed = nextSeed;
     world.generate();
-    player.spawn(Math.floor(world.width / 2));
-    Object.assign(run, { time: 0, gems: 0, slot: 0, carried: { [DIRT]: 8, [SAND]: 4, [STONE]: 0 }, dug: 0, placed: 0, message: '' });
-    follow(1);
+    player.spawn(WORLD.w >> 1, WORLD.d >> 1);
+    Object.assign(run, {
+      mode: MODE_TITLE,
+      time: 0,
+      crystals: 0,
+      slot: 0,
+      bag: { ...START_BAG },
+      mined: 0,
+      placed: 0,
+      crumbleClock: 0,
+      shake: 0,
+      reason: '',
+      detail: '',
+      growths: [],
+    });
+    changed();
+    handlers.onReset?.(world);
   }
 
-  /** Ease the camera toward the digger, kept inside the world. */
-  function follow(rate) {
-    const b = player.body;
-    const tx = (b.x + 0.4) * TILE - VIEW.width / 2;
-    const ty = (b.y + 0.8) * TILE - VIEW.height / 2;
-    camera.x += (tx - camera.x) * rate;
-    camera.y += (ty - camera.y) * rate;
-    camera.x = Math.max(0, Math.min(world.width * TILE - VIEW.width, camera.x));
-    camera.y = Math.max(0, Math.min(world.height * TILE - VIEW.height, camera.y));
+  function collectCrystal(hit) {
+    const crystal = world.state.crystals.find((item) => item.alive && item.x === hit.x && item.y === hit.y && item.z === hit.z);
+    if (crystal) crystal.alive = false;
+    run.crystals += 1;
+    handlers.onCrystal?.(run.crystals, hit);
+    if (run.crystals >= CRYSTALS) {
+      run.mode = MODE_WON;
+      handlers.onWin?.(run, world.integrity());
+    } else {
+      say(`Sky crystal ${run.crystals} of ${CRYSTALS} — ${CRYSTALS - run.crystals} to find`);
+    }
   }
 
-  /** The cell under a point of the screen. */
-  function cellAt(px, py) {
-    return { x: Math.floor((px + camera.x) / TILE), y: Math.floor((py + camera.y) / TILE) };
-  }
-
-  function digAt(cx, cy) {
-    if (!player.reaches(cx, cy)) return false;
-    const id = world.dig(cx, cy);
+  /** Mine the voxel under the crosshair. Crystal voxels are collected, the rest go into the bag. */
+  function breakBlock() {
+    const hit = player.raycast();
+    if (!hit) return false;
+    const id = world.mine(hit.x, hit.y, hit.z);
     if (id === AIR) return false;
-    run.dug += 1;
-    if (id === GEM) {
-      run.gems += 1;
-      run.message = run.gems === GEMS ? 'Last gem!' : `Gem ${run.gems} of ${GEMS}`;
-      if (run.gems === GEMS) run.mode = MODE_WON;
-    } else if (id in run.carried) run.carried[id] += 1;
+    run.mined += 1;
+    if (id === CRYSTAL) {
+      collectCrystal(hit);
+    } else {
+      run.bag[id] = (run.bag[id] ?? 0) + 1;
+      if (id === HEART) say('A heartseed pod — Q plants it');
+    }
+    handlers.onMine?.(id, hit);
+    changed();
     return true;
   }
 
-  function placeAt(cx, cy) {
+  /** Place the selected block against the face under the crosshair. */
+  function placeBlock() {
     const id = HOTBAR[run.slot];
-    if (run.carried[id] <= 0 || !player.reaches(cx, cy) || player.overlaps(cx, cy)) return false;
-    if (!world.place(cx, cy, id)) return false;
-    run.carried[id] -= 1;
+    if (!run.bag[id] || run.bag[id] <= 0) {
+      say(`No ${BLOCKS[id].name.toLowerCase()} left — mine some first`);
+      return false;
+    }
+    const hit = player.raycast();
+    if (!hit) return false;
+    const x = hit.x + hit.normal[0];
+    const y = hit.y + hit.normal[1];
+    const z = hit.z + hit.normal[2];
+    if (!world.inside(x, y, z) || world.get(x, y, z) !== AIR) return false;
+    if (player.overlaps(x, y, z)) return false;
+    world.build(x, y, z, id);
+    run.bag[id] -= 1;
     run.placed += 1;
+    handlers.onPlace?.(id, { x, y, z });
+    changed();
     return true;
   }
 
-  /** One step of play. */
+  /**
+   * Plant a heartseed where the crosshair points (or at the feet when it points at nothing) and
+   * queue the mound it grows: a dome of turf over loam over slate, laid down a few blocks a second.
+   */
+  function plantSeed() {
+    if (!run.bag[HEART] || run.bag[HEART] <= 0) {
+      say('No heartseeds — dig one out of the deep stone');
+      return false;
+    }
+    const hit = player.raycast();
+    const body = player.body;
+    const spot = hit
+      ? { x: hit.x + hit.normal[0], y: hit.y + hit.normal[1], z: hit.z + hit.normal[2] }
+      : { x: Math.floor(body.x), y: Math.floor(body.y) - 1, z: Math.floor(body.z) };
+    if (!world.inside(spot.x, spot.y, spot.z) || world.get(spot.x, spot.y, spot.z) !== AIR) {
+      say('Plant the seed on open ground');
+      return false;
+    }
+    world.build(spot.x, spot.y, spot.z, HEART);
+    run.bag[HEART] -= 1;
+
+    const cells = [];
+    const heights = new Map();
+    for (let dy = -3; dy <= 2; dy += 1) {
+      for (let dz = -4; dz <= 4; dz += 1) {
+        for (let dx = -4; dx <= 4; dx += 1) {
+          if ((dx * dx) / 17 + (dz * dz) / 17 + (dy * dy) / 9 > 1) continue;
+          const x = spot.x + dx;
+          const y = spot.y + dy;
+          const z = spot.z + dz;
+          if (!world.inside(x, y, z) || world.get(x, y, z) !== AIR) continue;
+          cells.push({ x, y, z, distance: dx * dx + dz * dz + dy * dy * 1.4 });
+          const key = `${x},${z}`;
+          if (!heights.has(key) || heights.get(key) < y) heights.set(key, y);
+        }
+      }
+    }
+    cells.sort((a, b) => a.distance - b.distance);
+    const grown = cells.map((cell) => {
+      const key = `${cell.x},${cell.z}`;
+      const top = heights.get(key);
+      let id = SLATE;
+      if (cell.y === top) id = TURF;
+      else if (cell.y >= top - 2) id = LOAM;
+      return { ...cell, id };
+    });
+    run.growths.push({ cells: grown, cursor: 0, timer: 0, x: spot.x, y: spot.y, z: spot.z });
+    handlers.onPlant?.(spot);
+    changed();
+    return true;
+  }
+
+  function grow(dt) {
+    if (run.growths.length === 0) return;
+    let placedAny = false;
+    for (let i = run.growths.length - 1; i >= 0; i -= 1) {
+      const growth = run.growths[i];
+      growth.timer += dt;
+      while (growth.timer >= 0.05 && growth.cursor < growth.cells.length) {
+        growth.timer -= 0.05;
+        const cell = growth.cells[growth.cursor];
+        growth.cursor += 1;
+        if (world.get(cell.x, cell.y, cell.z) === AIR) {
+          world.build(cell.x, cell.y, cell.z, cell.id);
+          placedAny = true;
+        }
+      }
+      if (growth.cursor >= growth.cells.length) {
+        run.growths.splice(i, 1);
+        handlers.onGrown?.();
+      }
+    }
+    if (placedAny) changed();
+  }
+
+  function lose(reason, detail) {
+    if (run.mode !== MODE_PLAY) return;
+    run.mode = MODE_LOST;
+    run.reason = reason;
+    run.detail = detail;
+    handlers.onLose?.(run, world.integrity(), reason, detail);
+  }
+
   function step(dt, controls) {
     if (run.mode !== MODE_PLAY) return;
     run.time += dt;
-    world.settle(dt);
-    if (player.update(dt, controls.move, controls.jump)) {
-      run.mode = MODE_LOST;
-      run.message = 'Burned in the lava';
+    run.shake = Math.max(0, run.shake - dt * 1.4);
+
+    const body = player.body;
+    body.yaw -= (controls.lookX ?? 0) * LOOK_SPEED;
+    body.pitch = Math.max(-1.45, Math.min(1.45, body.pitch - (controls.lookY ?? 0) * LOOK_SPEED));
+    if (controls.slot >= 0 && controls.slot < HOTBAR.length) run.slot = controls.slot;
+
+    player.update(dt, controls);
+
+    if (controls.mine) breakBlock();
+    if (controls.place) placeBlock();
+    if (controls.plant) plantSeed();
+    grow(dt);
+
+    run.crumbleClock += dt;
+    if (run.crumbleClock >= CRUMBLE.every) {
+      run.crumbleClock -= CRUMBLE.every;
+      const removed = world.crumble();
+      if (removed.length) {
+        run.shake = 0.7;
+        handlers.onCrumble?.(removed);
+        changed();
+        if (world.integrity() <= 0) {
+          lose('THE ISLE IS GONE', 'The core wore through: there is nothing left to stand on.');
+          return;
+        }
+      }
     }
-    if (controls.slot >= 0) run.slot = controls.slot;
-    const cell = cellAt(controls.mouse.x, controls.mouse.y);
-    if (controls.dig) digAt(cell.x, cell.y);
-    if (controls.place) placeAt(cell.x, cell.y);
-    follow(0.12);
+
+    if (player.body.y < VOID_Y) {
+      lose('LOST TO THE VOID', 'You stepped off the driftstone and the sky kept you.');
+    }
   }
 
-  reset();
-  return { world, player, run, camera, reset, step, follow, cellAt, digAt, placeAt, blockName: (id) => BLOCKS[id].name };
+  function startPlay() {
+    run.mode = MODE_PLAY;
+  }
+
+  reset(seed);
+
+  return {
+    world,
+    player,
+    run,
+    reset,
+    step,
+    startPlay,
+    breakBlock,
+    placeBlock,
+    plantSeed,
+    changed,
+    integrity: () => world.integrity(),
+    blockName: (id) => BLOCKS[id].name,
+  };
 }
