@@ -19,10 +19,14 @@ export const FOV = 70;
 
 /**
  * The crumble: a fresh band of rim falls every `every` seconds, and the front moves in by `step`.
- * Tuned so the rim takes about a minute to reach the island's edge and roughly eight minutes to
- * wear down to the last few percent, leaving time to bridge out and dig up all six crystals.
+ * The front starts right at the island's rim (see ISLE.radius) so the first band already drops
+ * visible edge blocks, then walks inward for roughly eight minutes, leaving time to bridge out and
+ * dig up all six crystals.
  */
 export const CRUMBLE = { every: 6, step: 0.24, dust: 26 };
+
+/** The radius the crumble front starts at: just inside the rim, so the first beat bites rock. */
+export const CRUMBLE_START = 19.4;
 
 /** Sky crystals to find, and the blocks the walker can carry. */
 export const CRYSTALS = 6;
@@ -44,15 +48,15 @@ export const HEART = 9;
  */
 export const BLOCKS = [
   { name: 'Air', solid: false, top: '#000000', side: '#000000', bottom: '#000000', glow: false },
-  { name: 'Turf', solid: true, top: '#7dc45c', side: '#8a6a44', bottom: '#6b4f31', glow: false },
-  { name: 'Loam', solid: true, top: '#94714b', side: '#8a6a44', bottom: '#6b4f31', glow: false },
-  { name: 'Slate', solid: true, top: '#818c9c', side: '#78828f', bottom: '#5d6673', glow: false },
-  { name: 'Deep', solid: true, top: '#596173', side: '#515969', bottom: '#3d4350', glow: false },
-  { name: 'Sand', solid: true, top: '#ddc786', side: '#d5bd7a', bottom: '#b39d60', glow: false },
-  { name: 'Wood', solid: true, top: '#a5825a', side: '#7d5c3a', bottom: '#6a4c2e', glow: false },
-  { name: 'Leaf', solid: true, top: '#66b06a', side: '#57975c', bottom: '#427a49', glow: false },
-  { name: 'Crystal', solid: true, top: '#a9f7ff', side: '#8eeefc', bottom: '#6fd8ef', glow: true },
-  { name: 'Heartseed', solid: true, top: '#ffa8d4', side: '#ff86c2', bottom: '#e06aa8', glow: true },
+  { name: 'Turf', solid: true, top: '#3f9e8d', side: '#5d5040', bottom: '#493e33', glow: false },
+  { name: 'Loam', solid: true, top: '#a35c3c', side: '#8e5537', bottom: '#6a3d2b', glow: false },
+  { name: 'Slate', solid: true, top: '#5c7b93', side: '#557388', bottom: '#3c5266', glow: false },
+  { name: 'Deep', solid: true, top: '#36435c', side: '#2f3b51', bottom: '#1f2839', glow: false },
+  { name: 'Sand', solid: true, top: '#e6c184', side: '#d9b172', bottom: '#ae8b52', glow: false },
+  { name: 'Wood', solid: true, top: '#7f5b4f', side: '#64443d', bottom: '#4d332f', glow: false },
+  { name: 'Leaf', solid: true, top: '#2f8f78', side: '#2a7f6b', bottom: '#1d6153', glow: false },
+  { name: 'Crystal', solid: true, top: '#c6feff', side: '#8df5ff', bottom: '#52dcf4', glow: true },
+  { name: 'Heartseed', solid: true, top: '#ffc2e4', side: '#ff86c4', bottom: '#d64f96', glow: true },
 ];
 
 /** The hotbar, in key order (1 to 6): what the walker can place. */

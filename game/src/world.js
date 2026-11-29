@@ -3,7 +3,8 @@
 // with buried heartseed pods and six sky crystals (two of them on far outer shards). It also owns
 // the crumble: a front that walks inward one ring at a time.
 import {
-  AIR, BLOCKS, CRUMBLE, CRYSTAL, DEEP, HEART, ISLE, LEAF, LOAM, SAND, SLATE, TURF, WOOD, WORLD,
+  AIR, BLOCKS, CRUMBLE, CRUMBLE_START, CRYSTAL, DEEP, HEART, ISLE, LEAF, LOAM, SAND, SLATE, TURF,
+  WOOD, WORLD,
 } from './config.js';
 import { createNoise2D, createRandom } from './random.js';
 
@@ -73,6 +74,7 @@ export function createWorld(seed) {
     const patch = createNoise2D(random, 9, 4);
 
     // The main isle: a lens whose rim thins to a sheet while its middle hangs deep.
+    let rim = 0;
     for (let x = 0; x < W; x += 1) {
       for (let z = 0; z < D; z += 1) {
         const dx = x - ISLE.cx;
@@ -80,6 +82,7 @@ export function createWorld(seed) {
         const distance = Math.hypot(dx, dz);
         const edge = distance / ISLE.radius + (coast(x, z) - 0.5) * 0.3 + (bumps(x, z) - 0.5) * 0.07;
         if (edge >= 1) continue;
+        if (distance > rim) rim = distance;
         const dome = Math.sqrt(Math.max(0, 1 - edge * edge));
         // Ridged noise for the spine of hills, a second octave for the shoulders, and a low dome
         // underneath so the rim always falls away toward the drop.
@@ -173,12 +176,13 @@ export function createWorld(seed) {
       const cz = ISLE.cz + oz;
       const ground = topAt(cx, cz);
       if (ground < 0) return;
-      const reach = 3;
+      // Broad, low shoulders rather than a tower: a crag is a landmark to walk over, not a wall.
+      const reach = 4;
       for (let dz = -reach; dz <= reach; dz += 1) {
         for (let dx = -reach; dx <= reach; dx += 1) {
           const dist = Math.hypot(dx, dz);
           if (dist > reach || keep[column(cx + dx, cz + dz)]) continue;
-          const height = Math.round((1 - dist / (reach + 0.5)) * 4.5 * scale);
+          const height = Math.round((1 - dist / (reach + 1.2)) * 3.4 * scale);
           if (height <= 0) continue;
           for (let dy = 1; dy <= height; dy += 1) {
             const id = dy === height ? TURF : dy === 1 ? LOAM : SLATE;
@@ -218,7 +222,8 @@ export function createWorld(seed) {
     const solidCount = countSolids(true);
     state.startSolid = Math.max(1, solidCount);
     state.isleSolid = solidCount;
-    state.front = 23;
+    // Start the front at the real, noise-broken rim so the very first band drops solid edge blocks.
+    state.front = Math.max(CRUMBLE_START, rim);
     state.removed = 0;
   }
 
@@ -267,8 +272,9 @@ export function createWorld(seed) {
 
   /**
    * One beat of the crumble: the front moves in by `CRUMBLE.step`, every column now beyond it loses
-   * its blocks, and the surviving columns' heights are refreshed. Columns holding a crystal (or an
-   * outer shard) are spared. Returns the removed voxels so the caller can raise dust.
+   * its blocks, and the surviving columns' heights are refreshed. Outer shards are spared, and so is
+   * the single voxel of any crystal still waiting to be dug out — everything else goes, so the isle
+   * can wear all the way down to nothing. Returns the removed voxels so the caller can raise debris.
    */
   function crumble() {
     const removed = [];
@@ -276,16 +282,20 @@ export function createWorld(seed) {
     state.front = Math.max(0, state.front - CRUMBLE.step);
     const from = Math.floor(state.front);
     const to = Math.ceil(before);
+    const held = new Set();
+    for (const crystal of crystals) {
+      if (crystal.alive) held.add(crystal.x + W * (crystal.z + D * crystal.y));
+    }
     for (let r = Math.max(0, from); r < Math.min(RING_MAX, to + 1); r += 1) {
       if (r < state.front) continue;
       for (const c of rings[r]) {
-        if (land[c] !== 1 || keep[c]) continue;
+        if (land[c] !== 1) continue;
         const x = c % W;
         const z = Math.floor(c / W);
         let lost = 0;
         for (let y = 0; y < H; y += 1) {
           const id = cells[index(x, y, z)];
-          if (id === AIR) continue;
+          if (id === AIR || held.has(index(x, y, z))) continue;
           cells[index(x, y, z)] = AIR;
           lost += 1;
           if (removed.length < 900 && (lost === 1 || y % 3 === 0)) removed.push({ x, y, z, id });
@@ -302,7 +312,7 @@ export function createWorld(seed) {
 
   const state = {
     cells, seed, top, land, keep, rings, crystals, pods,
-    isleSolid: 0, startSolid: 1, front: 34, removed: 0,
+    isleSolid: 0, startSolid: 1, front: CRUMBLE_START, removed: 0,
   };
 
   generate();

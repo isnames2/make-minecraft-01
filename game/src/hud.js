@@ -15,6 +15,8 @@ export function createHud() {
   const count = el('crystalCount');
   const integrityFill = el('integrityFill');
   const integrityText = el('integrityText');
+  const integrityHint = el('integrityHint');
+  const integrityPanel = el('topleft');
   const clock = el('clock');
   const nextCrumb = el('nextCrumb');
   const hotbar = el('hotbar');
@@ -71,10 +73,15 @@ export function createHud() {
       cache.integrity = integrity;
       integrityFill.style.width = `${integrity}%`;
       integrityText.textContent = `${integrity}%`;
-      integrityFill.style.background = integrity < 35
-        ? 'linear-gradient(90deg, #ff7a5a, #ffb36b)'
-        : 'linear-gradient(90deg, #ffd27a, #8fe6ff)';
-      integrityText.style.color = integrity < 35 ? '#ffb3a0' : '';
+      integrityFill.style.background = integrity < 25
+        ? 'linear-gradient(90deg, #ff4d38, #ff8a4a)'
+        : integrity < 50
+          ? 'linear-gradient(90deg, #ff6a4a, #ffc07a)'
+          : 'linear-gradient(90deg, #ffd27a, #8fe6ff)';
+      integrityText.style.color = integrity < 50 ? '#ffb3a0' : '';
+      // Below a quarter the whole panel pulses warm: the isle is the clock, so it should feel like one.
+      integrityPanel.classList.toggle('urgent', integrity < 25);
+      integrityHint.textContent = integrity < 25 ? 'the isle is failing' : integrity < 50 ? 'the rim is eating in' : 'the rim holds';
     }
     const stamp = formatClock(run.time);
     if (stamp !== cache.clock) {

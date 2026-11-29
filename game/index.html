@@ -58,6 +58,9 @@
   #integrityRow { display: flex; justify-content: space-between; margin-top: 5px; font-size: 11px; letter-spacing: 0.08em; }
   #integrityText { font-weight: 700; font-size: 12px; }
   #integrityHint { color: rgba(226,244,255,0.5); text-transform: uppercase; font-size: 9px; letter-spacing: 0.18em; }
+  #topleft.urgent { border-color: rgba(255, 138, 92, 0.75); box-shadow: 0 0 0 1px rgba(255, 120, 80, 0.25), 0 0 26px rgba(255, 96, 60, 0.35); animation: alarm 1.4s ease-in-out infinite; }
+  #topleft.urgent #integrityHint { color: #ffb08c; }
+  @keyframes alarm { 0%, 100% { box-shadow: 0 0 0 1px rgba(255,120,80,0.2), 0 0 18px rgba(255,96,60,0.22); } 50% { box-shadow: 0 0 0 1px rgba(255,140,96,0.5), 0 0 34px rgba(255,96,60,0.5); } }
 
   #topright { position: absolute; right: 22px; top: 20px; padding: 11px 15px; text-align: right; }
   #clock { font-size: 22px; font-weight: 700; letter-spacing: 0.06em; font-variant-numeric: tabular-nums; }
@@ -101,20 +104,20 @@
   }
   .screen.on { opacity: 1; pointer-events: auto; }
   #title {
+    align-items: flex-start;
+    padding-top: 5vh;
     background: linear-gradient(180deg,
-      rgba(6, 16, 25, 0.82) 0%,
-      rgba(6, 16, 25, 0.5) 34%,
-      rgba(6, 16, 25, 0.3) 52%,
-      rgba(6, 16, 25, 0.62) 78%,
-      rgba(6, 16, 25, 0.88) 100%);
+      rgba(6, 16, 25, 0.7) 0%,
+      rgba(6, 16, 25, 0.28) 30%,
+      rgba(6, 16, 25, 0.02) 56%,
+      rgba(6, 16, 25, 0.3) 82%,
+      rgba(6, 16, 25, 0.66) 100%);
     text-shadow: 0 2px 18px rgba(2, 10, 16, 0.75);
   }
   .card { width: min(760px, 88vw); text-align: center; }
-  #title .card {
-    padding: 26px 24px 20px;
-    border-radius: 26px;
-    background: radial-gradient(ellipse at 50% 48%, rgba(5, 14, 21, 0.7), rgba(5, 14, 21, 0.18) 68%, rgba(5, 14, 21, 0) 82%);
-  }
+  #title .card { padding: 20px 24px 18px; }
+  .keys { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(244,239,225,0.55); margin-top: 18px; }
+  .keys kbd { margin: 0 2px; }
   .eyebrow { font-size: 11px; letter-spacing: 0.34em; text-transform: uppercase; color: rgba(226,244,255,0.62); }
   h1 {
     margin: 12px 0 6px; font-size: clamp(44px, 7.4vw, 86px); letter-spacing: 0.12em;
@@ -144,10 +147,15 @@
   @keyframes breathe { 0%,100% { transform: scale(1); } 50% { transform: scale(1.018); } }
   .foot { margin-top: 16px; font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase; color: rgba(226,244,255,0.4); }
 
-  #win, #lose, #paused { background: rgba(5, 12, 18, 0.74); backdrop-filter: blur(3px); }
+  #win, #lose, #paused { background: radial-gradient(ellipse at 50% 46%, rgba(5, 12, 18, 0.72), rgba(5, 10, 16, 0.9) 78%); backdrop-filter: blur(2.5px); }
+  #win .card, #lose .card, #paused .card {
+    padding: 30px 34px 26px; border-radius: 22px;
+    background: rgba(7, 15, 24, 0.82); border: 1px solid rgba(226, 244, 255, 0.16);
+    box-shadow: 0 30px 90px rgba(0, 0, 0, 0.55);
+  }
   #win h2, #lose h2, #paused h2 { font-size: clamp(34px, 5vw, 56px); letter-spacing: 0.12em; margin: 0 0 8px; font-weight: 800; }
   #win h2 { color: var(--sky); }
-  #lose h2 { color: #ff9d7a; }
+  #lose h2 { color: #ff9d7a; text-shadow: 0 0 28px rgba(255, 90, 60, 0.45); }
   .stats { display: flex; gap: 26px; justify-content: center; margin: 20px 0 24px; }
   .stat { min-width: 92px; }
   .stat .value { font-size: 28px; font-weight: 700; letter-spacing: 0.04em; }
@@ -189,25 +197,9 @@
   <div class="card">
     <div class="eyebrow">a floating voxel sandbox</div>
     <h1>DRIFT<span>STONE</span> ISLE</h1>
-    <div class="tagline">The isle crumbles from the rim. Grow it back and reach the sky crystals.</div>
-    <p class="blurb">
-      You wake on a lens of stone adrift in the sky. Its edge is already falling away, band by band.
-      Mine the ground for <b>sky crystals</b>, bridge outward to the far shards, and plant
-      <b>heartseeds</b> that grow fresh blocks where the isle has worn thin. The core will not wait.
-    </p>
-    <div class="controls">
-      <div><kbd>W A S D</kbd> walk</div>
-      <div><kbd>Space</kbd> jump</div>
-      <div><kbd>Shift</kbd> run</div>
-      <div><kbd>Mouse</kbd> look</div>
-      <div><kbd>Left</kbd> mine</div>
-      <div><kbd>Right</kbd> build</div>
-      <div><kbd>1 – 6</kbd> pick block</div>
-      <div><kbd>Q</kbd> plant heartseed</div>
-      <div><kbd>Esc</kbd> pause</div>
-    </div>
+    <div class="tagline">The rim crumbles inward. Plant heartseeds to grow it back, and dig out six sky crystals before the isle is gone.</div>
     <div class="start">Click to drift in</div>
-    <div class="foot" id="bestLine">six crystals · one crumbling isle</div>
+    <div class="keys"><kbd>W A S D</kbd> walk · <kbd>Left</kbd> mine · <kbd>Right</kbd> build · <kbd>Q</kbd> heartseed · <kbd>Esc</kbd> pause</div>
   </div>
 </div>
 

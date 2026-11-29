@@ -223,11 +223,14 @@ export function createGame(seed, handlers = {}) {
         run.shake = 0.7;
         handlers.onCrumble?.(removed);
         changed();
-        if (world.integrity() <= 0) {
-          lose('THE ISLE IS GONE', 'The core wore through: there is nothing left to stand on.');
-          return;
-        }
       }
+    }
+
+    // Integrity alone decides whether there is still an isle, so a beat that removes nothing but
+    // leaves the count at zero still ends the run.
+    if (world.integrity() <= 0) {
+      lose('THE ISLE IS GONE', 'The core wore through: there is nothing left to stand on.');
+      return;
     }
 
     if (player.body.y < VOID_Y) {
@@ -251,6 +254,7 @@ export function createGame(seed, handlers = {}) {
     breakBlock,
     placeBlock,
     plantSeed,
+    grow,
     changed,
     integrity: () => world.integrity(),
     blockName: (id) => BLOCKS[id].name,

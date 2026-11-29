@@ -28,6 +28,8 @@ const game = createGame(seed, {
   onTerrain: (mesh) => scene.setTerrain(mesh),
   onReset: (world) => {
     scene.dust.clear();
+    scene.debris.clear();
+    scene.seeds.clear();
     scene.beacons.reset(world.state.crystals, world);
     hud.resetCache();
   },
@@ -45,12 +47,18 @@ const game = createGame(seed, {
   },
   onCrumble: (removed) => {
     audio.crumble();
-    for (let i = 0; i < removed.length; i += 5) {
+    // A band lets go: block-sized chunks tumble into the sky, with dust behind them.
+    for (let i = 0; i < removed.length; i += 3) {
       const voxel = removed[i];
-      scene.dust.burst(voxel.x, voxel.y, voxel.z, voxel.id, 3, 1.5);
+      scene.debris.burst(voxel.x, voxel.y, voxel.z, voxel.id, 1, 2.4, 2.2);
+      if (i % 6 === 0) scene.dust.burst(voxel.x, voxel.y, voxel.z, voxel.id, 3, 1.8);
     }
   },
-  onPlant: () => audio.heart(),
+  onPlant: (spot) => {
+    audio.heart();
+    scene.seeds.mark(spot.x, spot.y, spot.z, 1);
+    scene.dust.burst(spot.x, spot.y, spot.z, 9, 14, 1.2);
+  },
   onGrown: () => audio.grow(),
   onMessage: (text) => hud.say(text),
   onWin: (run, integrity) => {
@@ -125,11 +133,11 @@ function placeCamera(dt) {
   if (run.mode === 'title') {
     titleAngle += dt * 0.075;
     camera.position.set(
-      ISLE.cx + Math.cos(titleAngle) * 40,
-      ISLE.top + 11 + Math.sin(titleAngle * 0.7) * 1.5,
-      ISLE.cz + Math.sin(titleAngle) * 40,
+      ISLE.cx + Math.cos(titleAngle) * 31,
+      ISLE.top + 7 + Math.sin(titleAngle * 0.7) * 1.2,
+      ISLE.cz + Math.sin(titleAngle) * 31,
     );
-    camera.lookAt(ISLE.cx, ISLE.top - 7, ISLE.cz);
+    camera.lookAt(ISLE.cx, ISLE.top - 8, ISLE.cz);
     return;
   }
   const sway = scene.bob();
@@ -205,26 +213,27 @@ function frame(now) {
 
   placeCamera(dt);
   scene.dust.update(dt);
-  // The crystal shafts belong to a run; the title card stays a clean view of the isle.
-  scene.beacons.group.visible = run.mode !== 'title';
+  scene.debris.update(dt);
+  scene.seeds.update(dt);
   scene.beacons.update(run.time + performance.now() * 0.001);
   hud.sync(game);
   scene.render();
 }
 
 if (shot) {
-  stageShot(shot, { game, hud, scene });
+  const staged = stageShot(shot, { game, hud, scene });
   const body = game.player.body;
-  if (shot === 'title') {
-    scene.camera.position.set(ISLE.cx + 33, ISLE.top + 10, ISLE.cz + 31);
-    scene.camera.lookAt(ISLE.cx, ISLE.top - 7, ISLE.cz);
+  if (staged?.camera) {
+    scene.camera.position.set(...staged.camera.position);
+    scene.camera.lookAt(...staged.camera.target);
   } else {
     scene.camera.position.set(body.x, body.y + BODY.eye, body.z);
     scene.camera.rotation.set(body.pitch, body.yaw, 0);
   }
-  scene.beacons.group.visible = game.run.mode !== 'title';
   scene.beacons.update(1.6);
   scene.dust.update(0.016);
+  scene.debris.update(0.016);
+  scene.seeds.update(0.016);
   hud.sync(game);
   const paint = () => {
     scene.render();

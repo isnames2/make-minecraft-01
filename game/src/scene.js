@@ -4,9 +4,10 @@
 import * as THREE from 'three';
 import { createAtlas } from './atlas.js';
 import { FOV } from './config.js';
-import { createBeacons, createDust } from './effects.js';
+import { createBeacons, createDebris, createDust, createSeedGlow } from './effects.js';
 
-const HORIZON = 0xd9eaf0;
+// Dusk: a warm amber haze at the horizon over a deep teal sky and a nearly black drop below.
+const HORIZON = 0xd79a6e;
 
 const SKY_VERT = `
 varying vec3 vDir;
@@ -40,7 +41,7 @@ export function createScene(canvas) {
   renderer.setClearColor(HORIZON, 1);
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(HORIZON, 58, 185);
+  scene.fog = new THREE.Fog(HORIZON, 46, 175);
 
   const camera = new THREE.PerspectiveCamera(FOV, window.innerWidth / window.innerHeight, 0.05, 700);
   camera.rotation.order = 'YXZ';
@@ -53,11 +54,11 @@ export function createScene(canvas) {
       depthWrite: false,
       fog: false,
       uniforms: {
-        zenith: { value: new THREE.Color('#39709f') },
-        horizon: { value: new THREE.Color('#e8f3f6') },
-        nadir: { value: new THREE.Color('#b3d0dc') },
-        sunDir: { value: new THREE.Vector3(-0.5, 0.42, -0.76) },
-        sunTint: { value: new THREE.Color('#ffeac2') },
+        zenith: { value: new THREE.Color('#12354f') },
+        horizon: { value: new THREE.Color('#f3b478') },
+        nadir: { value: new THREE.Color('#070c17') },
+        sunDir: { value: new THREE.Vector3(-0.62, 0.14, -0.72) },
+        sunTint: { value: new THREE.Color('#ffd7a0') },
       },
       vertexShader: SKY_VERT,
       fragmentShader: SKY_FRAG,
@@ -66,19 +67,20 @@ export function createScene(canvas) {
   sky.frustumCulled = false;
   scene.add(sky);
 
-  scene.add(new THREE.HemisphereLight(0xe6f2ff, 0x54646f, 1.15));
-  const sun = new THREE.DirectionalLight(0xfff0cf, 1.25);
-  sun.position.set(-48, 72, 30);
+  scene.add(new THREE.HemisphereLight(0xdcecf0, 0x584a66, 1.25));
+  const sun = new THREE.DirectionalLight(0xffcf9c, 2.05);
+  sun.position.set(-46, 56, 44);
   scene.add(sun);
-  const bounce = new THREE.DirectionalLight(0x9fc8e0, 0.35);
-  bounce.position.set(30, -40, -20);
+  // Cold light coming up out of the void, so the underside of the isle reads as floating, not cut out.
+  const bounce = new THREE.DirectionalLight(0x5aa0bd, 0.6);
+  bounce.position.set(28, -50, -24);
   scene.add(bounce);
 
   // Far scenery: low cloud banks and a scatter of broken rocks adrift below the isle.
   const distance = new THREE.Group();
   scene.add(distance);
   // A far ring of broken stone adrift in the haze, small enough to read as distance, not debris.
-  const rockMaterial = new THREE.MeshLambertMaterial({ color: 0x8fa6b6 });
+  const rockMaterial = new THREE.MeshLambertMaterial({ color: 0x6a5a72 });
   for (let i = 0; i < 10; i += 1) {
     const angle = (i / 10) * Math.PI * 2 + 0.9;
     const radius = 120 + (i % 4) * 26;
@@ -89,8 +91,10 @@ export function createScene(canvas) {
     distance.add(rock);
   }
 
-  const terrainMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, map: createAtlas() });
-  const glowMaterial = new THREE.MeshBasicMaterial({ vertexColors: true });
+  const atlas = createAtlas();
+  const terrainMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, map: atlas });
+  // The glowing blocks share the atlas too, so a crystal has facets and a heartseed has its rings.
+  const glowMaterial = new THREE.MeshBasicMaterial({ vertexColors: true, map: atlas });
   let terrainMesh = null;
   let glowMesh = null;
 
@@ -147,11 +151,13 @@ export function createScene(canvas) {
   window.addEventListener('resize', resize);
 
   const dust = createDust(scene);
+  const debris = createDebris(scene);
+  const seeds = createSeedGlow(scene);
   const beacons = createBeacons(scene);
 
   function render() {
     renderer.render(scene, camera);
   }
 
-  return { renderer, scene, camera, setTerrain, updateWalk, bob, resize, render, dust, beacons };
+  return { renderer, scene, camera, setTerrain, updateWalk, bob, resize, render, dust, debris, seeds, beacons };
 }
